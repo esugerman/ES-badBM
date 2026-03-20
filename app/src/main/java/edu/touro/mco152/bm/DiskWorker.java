@@ -2,12 +2,10 @@ package edu.touro.mco152.bm;
 
 import edu.touro.mco152.bm.persist.DiskRun;
 import edu.touro.mco152.bm.persist.EM;
-import edu.touro.mco152.bm.ui.Gui;
 
 import jakarta.persistence.EntityManager;
-import javax.swing.*;
+
 import java.io.File;
-import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.util.Date;
@@ -37,13 +35,22 @@ import static edu.touro.mco152.bm.DiskMark.MarkType.WRITE;
  * Swing using an instance of the DiskMark class.
  */
 
-public class DiskWorker extends SwingWorker<Boolean, DiskMark> {
+public class DiskWorker {
 
     // Record any success or failure status returned from SwingWorker (might be us or super)
     Boolean lastStatus = null;  // so far unknown
 
-    @Override
-    protected Boolean doInBackground() throws Exception {
+    // abstracted UIHandler for subscribing to DIP
+    UIHandler uiHandler;
+
+    public DiskWorker(UIHandler uiHandler) {
+        this.uiHandler = uiHandler;
+        uiHandler.setupDynamicProgressBar();
+        uiHandler.onProcess(this::onProcess);
+        uiHandler.onDone(this::onDone);
+    }
+
+    protected Boolean execute() {
 
         /*
           We 'got here' because: 1: End-user clicked 'Start' on the benchmark UI,
@@ -53,8 +60,8 @@ public class DiskWorker extends SwingWorker<Boolean, DiskMark> {
           call this doInBackground() method.
          */
         Logger.getLogger(App.class.getName()).log(Level.INFO, "*** New worker thread started ***");
-        msg("Running readTest " + App.readTest + "   writeTest " + App.writeTest);
-        msg("num files: " + App.numOfMarks + ", num blks: " + App.numOfBlocks
+        log("Running readTest " + App.readTest + "   writeTest " + App.writeTest);
+        log("num files: " + App.numOfMarks + ", num blks: " + App.numOfBlocks
                 + ", blk size (kb): " + App.blockSizeKb + ", blockSequence: " + App.blockSequence);
 
         /*
@@ -76,11 +83,11 @@ public class DiskWorker extends SwingWorker<Boolean, DiskMark> {
 
         DiskMark wMark, rMark;  // declare vars that will point to objects used to pass progress to UI
 
-        Gui.updateLegend();  // init chart legend info
+        uiHandler.updateLegend();  // init chart legend info
 
         if (App.autoReset) {
             App.resetTestData();
-            Gui.resetTestData();
+            uiHandler.resetTestData();
         }
 
         int startFileNum = App.nextMarkNumber;
@@ -97,10 +104,9 @@ public class DiskWorker extends SwingWorker<Boolean, DiskMark> {
             run.setDiskInfo(Util.getDiskInfo(dataDir));
 
             // Tell logger and GUI to display what we know so far about the Run
-            msg("disk info: (" + run.getDiskInfo() + ")");
+            log("disk info: (" + run.getDiskInfo() + ")");
 
-            Gui.chartPanel.getChart().getTitle().setVisible(true);
-            Gui.chartPanel.getChart().getTitle().setText(run.getDiskInfo());
+            uiHandler.updateTitle(run.getDiskInfo());
 
             // Create a test data file using the default file system and config-specified location
             if (!App.multiFile) {
@@ -112,7 +118,7 @@ public class DiskWorker extends SwingWorker<Boolean, DiskMark> {
               that keeps writing data (in its own loop - for specified # of blocks). Each 'Mark' is timed
               and is reported to the GUI for display as each Mark completes.
              */
-            for (int m = startFileNum; m < startFileNum + App.numOfMarks && !isCancelled(); m++) {
+            for (int m = startFileNum; m < startFileNum + App.numOfMarks && !uiHandler.isUICancelled(); m++) {
 
                 if (App.multiFile) {
                     testFile = new File(dataDir.getAbsolutePath()
@@ -146,7 +152,7 @@ public class DiskWorker extends SwingWorker<Boolean, DiskMark> {
                             /*
                               Report to GUI what percentage level of Entire BM (#Marks * #Blocks) is done.
                              */
-                            setProgress((int) percentComplete);
+                            uiHandler.setUIProgress((int) percentComplete);
                         }
                     }
                 } catch (IOException ex) {
@@ -161,7 +167,7 @@ public class DiskWorker extends SwingWorker<Boolean, DiskMark> {
                 double sec = (double) elapsedTimeNs / (double) 1000000000;
                 double mbWritten = (double) totalBytesWrittenInMark / (double) MEGABYTE;
                 wMark.setBwMbSec(mbWritten / sec);
-                msg("m:" + m + " write IO is " + wMark.getBwMbSecAsString() + " MB/s     "
+                log("m:" + m + " write IO is " + wMark.getBwMbSecAsString() + " MB/s     "
                         + "(" + Util.displayString(mbWritten) + "MB written in "
                         + Util.displayString(sec) + " sec)");
                 App.updateMetrics(wMark);
@@ -169,7 +175,7 @@ public class DiskWorker extends SwingWorker<Boolean, DiskMark> {
                 /*
                   Let the GUI know the interim result described by the current Mark
                  */
-                publish(wMark);
+                uiHandler.publishMark(wMark);
 
                 // Keep track of statistics to be displayed and persisted after all Marks are done.
                 run.setRunMax(wMark.getCumMax());
@@ -186,7 +192,7 @@ public class DiskWorker extends SwingWorker<Boolean, DiskMark> {
             em.persist(run);
             em.getTransaction().commit();
 
-            Gui.runPanel.addRun(run);
+            uiHandler.addRun(run);
         }
 
         /*
@@ -196,15 +202,13 @@ public class DiskWorker extends SwingWorker<Boolean, DiskMark> {
          */
 
         // try renaming all files to clear catch
-        if (App.readTest && App.writeTest && !isCancelled()) {
-            JOptionPane.showMessageDialog(Gui.mainFrame,
-                    """
-                            For valid READ measurements please clear the disk cache by
-                            using the included RAMMap.exe or flushmem.exe utilities.
-                            Removable drives can be disconnected and reconnected.
-                            For system drives use the WRITE and READ operations\s
-                            independantly by doing a cold reboot after the WRITE""",
-                    "Clear Disk Cache Now", JOptionPane.PLAIN_MESSAGE);
+        if (App.readTest && App.writeTest && !uiHandler.isUICancelled()) {
+            uiHandler.displayMessage("""
+                        For valid READ measurements please clear the disk cache by
+                        using the included RAMMap.exe or flushmem.exe utilities.
+                        Removable drives can be disconnected and reconnected.
+                        For system drives use the WRITE and READ operations\s
+                        independantly by doing a cold reboot after the WRITE""", "Clear Disk Cache Now");
         }
 
         // Same as above, just for Read operations instead of Writes.
@@ -216,12 +220,11 @@ public class DiskWorker extends SwingWorker<Boolean, DiskMark> {
             run.setTxSize(App.targetTxSizeKb());
             run.setDiskInfo(Util.getDiskInfo(dataDir));
 
-            msg("disk info: (" + run.getDiskInfo() + ")");
+            log("disk info: (" + run.getDiskInfo() + ")");
 
-            Gui.chartPanel.getChart().getTitle().setVisible(true);
-            Gui.chartPanel.getChart().getTitle().setText(run.getDiskInfo());
+            uiHandler.updateTitle(run.getDiskInfo());
 
-            for (int m = startFileNum; m < startFileNum + App.numOfMarks && !isCancelled(); m++) {
+            for (int m = startFileNum; m < startFileNum + App.numOfMarks && !uiHandler.isUICancelled(); m++) {
 
                 if (App.multiFile) {
                     testFile = new File(dataDir.getAbsolutePath()
@@ -246,15 +249,15 @@ public class DiskWorker extends SwingWorker<Boolean, DiskMark> {
                             rUnitsComplete++;
                             unitsComplete = rUnitsComplete + wUnitsComplete;
                             percentComplete = (float) unitsComplete / (float) unitsTotal * 100f;
-                            setProgress((int) percentComplete);
+                            uiHandler.setUIProgress((int) percentComplete);
                         }
                     }
-                } catch (FileNotFoundException ex) {
+                } catch (IOException ex) {
                     Logger.getLogger(App.class.getName()).log(Level.SEVERE, null, ex);
                     String emsg = "May not have done Write Benchmarks, so no data available to read." +
                             ex.getMessage();
-                    JOptionPane.showMessageDialog(Gui.mainFrame, emsg, "Unable to READ", JOptionPane.ERROR_MESSAGE);
-                    msg(emsg);
+                    uiHandler.displayError(emsg, "Unable to READ");
+                    log(emsg);
                     return false;
                 }
                 long endTime = System.nanoTime();
@@ -262,10 +265,10 @@ public class DiskWorker extends SwingWorker<Boolean, DiskMark> {
                 double sec = (double) elapsedTimeNs / (double) 1000000000;
                 double mbRead = (double) totalBytesReadInMark / (double) MEGABYTE;
                 rMark.setBwMbSec(mbRead / sec);
-                msg("m:" + m + " READ IO is " + rMark.getBwMbSec() + " MB/s    "
+                log("m:" + m + " READ IO is " + rMark.getBwMbSec() + " MB/s    "
                         + "(MBread " + mbRead + " in " + sec + " sec)");
                 App.updateMetrics(rMark);
-                publish(rMark);
+                uiHandler.publishMark(rMark);
 
                 run.setRunMax(rMark.getCumMax());
                 run.setRunMin(rMark.getCumMin());
@@ -281,7 +284,7 @@ public class DiskWorker extends SwingWorker<Boolean, DiskMark> {
             em.persist(run);
             em.getTransaction().commit();
 
-            Gui.runPanel.addRun(run);
+            uiHandler.addRun(run);
         }
         App.nextMarkNumber += App.numOfMarks;
         return true;
@@ -293,23 +296,20 @@ public class DiskWorker extends SwingWorker<Boolean, DiskMark> {
      * Module_6_RefactorBadBM Swing_DiskWorker_Tutorial.mp4
      * @param markList a list of DiskMark objects reflecting some completed benchmarks
      */
-    @Override
-    protected void process(List<DiskMark> markList) {
+    protected void onProcess(List<DiskMark> markList) {
         markList.stream().forEach((dm) -> {
             if (dm.type == DiskMark.MarkType.WRITE) {
-                Gui.addWriteMark(dm);
+                uiHandler.addWriteMark(dm);
             } else {
-                Gui.addReadMark(dm);
+                uiHandler.addReadMark(dm);
             }
         });
     }
 
-
-    @Override
-    protected void done() {
+    protected void onDone() {
         // Obtain final status, might from doInBackground ret value, or SwingWorker error
         try {
-            lastStatus = super.get();   // record for future access
+            lastStatus = uiHandler.getResult();   // record for future access
         } catch (Exception e) {
             Logger.getLogger(App.class.getName()).warning("Problem obtaining final status: " + e.getMessage());
         }
@@ -318,10 +318,14 @@ public class DiskWorker extends SwingWorker<Boolean, DiskMark> {
             Util.deleteDirectory(dataDir);
         }
         App.state = App.State.IDLE_STATE;
-        Gui.mainFrame.adjustSensitivity();
+        uiHandler.adjustSensitivity();
     }
 
     public Boolean getLastStatus() {
         return lastStatus;
+    }
+
+    public void cancel() {
+        uiHandler.cancel();
     }
 }

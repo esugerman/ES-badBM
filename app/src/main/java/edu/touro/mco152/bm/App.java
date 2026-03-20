@@ -1,14 +1,10 @@
 package edu.touro.mco152.bm;
 
 import edu.touro.mco152.bm.persist.DiskRun;
-import edu.touro.mco152.bm.ui.Gui;
-import edu.touro.mco152.bm.ui.MainFrame;
-import edu.touro.mco152.bm.ui.SelectFrame;
+import edu.touro.mco152.bm.ui.*;
 
-import javax.swing.SwingWorker.StateValue;
 import javax.swing.*;
 import javax.swing.UIManager.LookAndFeelInfo;
-import java.beans.PropertyChangeEvent;
 import java.io.*;
 import java.nio.file.Files;
 import java.util.Properties;
@@ -50,6 +46,8 @@ public class App {
     public static double wMax = -1, wMin = -1, wAvg = -1;
     public static double rMax = -1, rMin = -1, rAvg = -1;
 
+    static UIHandler uiHandler;
+
     /**
      * @param args the command line arguments
      */
@@ -75,8 +73,21 @@ public class App {
             }
             //</editor-fold>
         }
-        /* Create and display the form */
-        java.awt.EventQueue.invokeLater(App::init);
+
+        if (args.length >= 1) {
+            switch (args[0]) {
+                case "console":
+                    uiHandler = new ConsoleUIHandler();
+                    uiHandler.init();
+                    App.startBenchmark();
+                    break;
+                default:
+                case "swing":
+                    uiHandler = new SwingUIHandler();
+                    java.awt.EventQueue.invokeLater(uiHandler::init);
+                    break;
+            }
+        } else { throw new IllegalArgumentException("Please specify 'console' or 'swing' as an argument to select the UI mode."); }
     }
 
     /**
@@ -94,34 +105,6 @@ public class App {
             Logger.getLogger(App.class.getName()).log(Level.SEVERE, null, ex);
         }
         return version;
-    }
-
-    /**
-     * Initialize the GUI Application.
-     */
-    public static void init() {
-        Gui.mainFrame = new MainFrame();
-        Gui.selFrame = new SelectFrame();
-        p = new Properties();
-        loadConfig();
-        System.out.println(App.getConfigString());
-        Gui.mainFrame.refreshConfig();
-        Gui.mainFrame.setLocationRelativeTo(null);
-        Gui.progressBar = Gui.mainFrame.getProgressBar();
-
-        // configure the embedded DB in .jDiskMark
-        System.setProperty("derby.system.home", APP_CACHE_DIR);
-        loadSavedRuns();
-
-        Gui.mainFrame.setVisible(true);
-
-        // save configuration on exit...
-        Runtime.getRuntime().addShutdownHook(new Thread() {
-            @Override
-            public void run() {
-                App.saveConfig();
-            }
-        });
     }
 
     /**
@@ -231,16 +214,16 @@ public class App {
         loadSavedRuns();
     }
 
-    public static void msg(String message) {
-        Gui.mainFrame.msg(message);
+    public static void log(String message) {
+        uiHandler.log(message);
     }
 
     public static void cancelBenchmark() {
         if (worker == null) {
-            msg("worker is null abort...");
+            log("worker is null abort...");
             return;
         }
-        worker.cancel(true);
+        worker.cancel();
     }
 
     public static void startBenchmark() {
@@ -248,7 +231,7 @@ public class App {
         //1. check that there isn't already a worker in progress
         if (state == State.DISK_TEST_STATE) {
             //if (!worker.isCancelled() && !worker.isDone()) {
-            msg("Test in progress, aborting...");
+            log("Test in progress, aborting...");
             return;
             //}
         }
@@ -260,32 +243,14 @@ public class App {
 
         //3. update state
         state = State.DISK_TEST_STATE;
-        Gui.mainFrame.adjustSensitivity();
+        uiHandler.adjustSensitivity();
 
-        //4. set up disk worker thread and its event handlers
-        worker = new DiskWorker();
-        worker.addPropertyChangeListener((final PropertyChangeEvent event) -> {
-            switch (event.getPropertyName()) {
-                case "progress":
-                    int value = (Integer) event.getNewValue();
-                    Gui.progressBar.setValue(value);
-                    long kbProcessed = (value) * App.targetTxSizeKb() / 100;
-                    Gui.progressBar.setString(kbProcessed + " / " + App.targetTxSizeKb());
-                    break;
-                case "state":
-                    switch ((StateValue) event.getNewValue()) {
-                        case STARTED:
-                            Gui.progressBar.setString("0 / " + App.targetTxSizeKb());
-                            break;
-                        case DONE:
-                            break;
-                    } // end inner switch
-                    break;
-            }
-        });
+        //4. set up disk worker thread
+        worker = new DiskWorker(uiHandler);
+        uiHandler.setBenchmarkTask(worker::execute);
 
-        //5. start the Swing worker thread
-        worker.execute();
+        //5. start the worker thread
+        uiHandler.executeThread();
     }
 
     /**
@@ -296,7 +261,7 @@ public class App {
     private static boolean setupDataArea() {
         // Check if can write to configured location
         if (!locationDir.canWrite()) {
-            msg("Selected directory '" + locationDir +"' can not be written to. Trying Temp area");
+            log("Selected directory '" + locationDir +"' can not be written to. Trying Temp area");
 
             try {
                 locationDir = Files.createTempDirectory("badBM").toFile();
@@ -306,7 +271,7 @@ public class App {
             }
 
             if (!locationDir.canWrite()) {
-                msg("Can not write to Temp area, aborting this benchmark");
+                log("Can not write to Temp area, aborting this benchmark");
                 return false;
             }
         }
@@ -314,9 +279,9 @@ public class App {
         // Remove existing test data if exist
         if (App.autoRemoveData && dataDir.exists()) {
             if (dataDir.delete()) {
-                msg("removed existing data dir");
+                log("removed existing data dir");
             } else {
-                msg("unable to remove existing data dir");
+                log("unable to remove existing data dir");
             }
         }
 
