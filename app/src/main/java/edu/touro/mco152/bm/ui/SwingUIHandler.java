@@ -2,9 +2,7 @@ package edu.touro.mco152.bm.ui;
 
 import edu.touro.mco152.bm.App;
 import edu.touro.mco152.bm.DiskMark;
-import edu.touro.mco152.bm.UIHandler;
 import edu.touro.mco152.bm.persist.DiskRun;
-import org.eclipse.persistence.queries.Call;
 
 import javax.swing.*;
 import java.beans.PropertyChangeEvent;
