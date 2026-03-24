@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="edu.touro.mco152.bm.AppTest" tests="8" skipped="0" failures="1" errors="0" timestamp="2026-03-24T15:57:54.406Z" hostname="WEBHOCKER" time="183.274">
+  <properties/>
+  <testcase name="updateMetrics1()" classname="edu.touro.mco152.bm.AppTest" time="0.031"/>
+  <testcase name="updateMetrics2()" classname="edu.touro.mco152.bm.AppTest" time="0.002"/>
+  <testcase name="updateMetrics3()" classname="edu.touro.mco152.bm.AppTest" time="0.002"/>
+  <testcase name="[1] 512, 32, 25, 409600" classname="edu.touro.mco152.bm.AppTest" time="0.03"/>
+  <testcase name="[2] 512, 32, 1, 16384" classname="edu.touro.mco152.bm.AppTest" time="0.004"/>
+  <testcase name="[3] 512, 32, 0, 0" classname="edu.touro.mco152.bm.AppTest" time="0.004"/>
+  <testcase name="[4] 1, 1, 1, 1" classname="edu.touro.mco152.bm.AppTest" time="0.004"/>
+  <testcase name="targetTxSizeKb2()" classname="edu.touro.mco152.bm.AppTest" time="183.113">
+    <failure message="org.opentest4j.AssertionFailedError: 100k calls took 183099ms, expected &lt; 100ms ==&gt; expected: &lt;true&gt; but was: &lt;false&gt;" type="org.opentest4j.AssertionFailedError">org.opentest4j.AssertionFailedError: 100k calls took 183099ms, expected &lt; 100ms ==&gt; expected: &lt;true&gt; but was: &lt;false&gt;
+	at org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:151)
+	at org.junit.jupiter.api.AssertionFailureBuilder.buildAndThrow(AssertionFailureBuilder.java:132)
+	at org.junit.jupiter.api.AssertTrue.failNotTrue(AssertTrue.java:63)
+	at org.junit.jupiter.api.AssertTrue.assertTrue(AssertTrue.java:36)
+	at org.junit.jupiter.api.Assertions.assertTrue(Assertions.java:214)
+	at edu.touro.mco152.bm.AppTest.targetTxSizeKb2(AppTest.java:105)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1604)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1604)
+</failure>
+  </testcase>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

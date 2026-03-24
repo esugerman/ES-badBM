@@ -1,5 +1,6 @@
-package edu.touro.mco152.bm;
+package edu.touro.mco152.bm.ui;
 
+import edu.touro.mco152.bm.DiskMark;
 import edu.touro.mco152.bm.persist.DiskRun;
 
 import java.util.List;

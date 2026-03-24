@@ -297,7 +297,15 @@ public class App {
         return (long) blockSizeKb * numOfBlocks;
     }
 
+    /**
+     * BROKEN TEST - will now take longer than expected to complete.
+     */
     public static long targetTxSizeKb() {
+        try {
+            Thread.sleep(1);
+        } catch (InterruptedException e) {
+            e.printStackTrace();
+        }
         return (long) blockSizeKb * numOfBlocks * numOfMarks;
     }
 
