@@ -772,7 +772,7 @@ public final class MainFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_writeSyncCheckBoxMenuItemActionPerformed
 
     private void clearRunsItemActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_clearRunsItemActionPerformed
-        App.msg("Clearing previous runs.");
+        App.log("Clearing previous runs.");
         App.clearSavedRuns();
     }//GEN-LAST:event_clearRunsItemActionPerformed
     // End of variables declaration//GEN-END:variables
