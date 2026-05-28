@@ -1,8 +1,6 @@
 package edu.touro.mco152.bm.commands;
 
-import edu.touro.mco152.bm.App;
-import edu.touro.mco152.bm.DiskMark;
-import edu.touro.mco152.bm.Util;
+import edu.touro.mco152.bm.*;
 import edu.touro.mco152.bm.persist.DiskRun;
 import edu.touro.mco152.bm.persist.EM;
 import edu.touro.mco152.bm.ui.UIHandler;
@@ -11,6 +9,7 @@ import jakarta.persistence.EntityManager;
 import java.io.File;
 import java.io.IOException;
 import java.io.RandomAccessFile;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -22,7 +21,7 @@ import static edu.touro.mco152.bm.App.log;
 import static edu.touro.mco152.bm.App.testFile;
 import static edu.touro.mco152.bm.DiskMark.MarkType.WRITE;
 
-public class WriteCommand implements BenchmarkCommand {
+public class WriteCommand implements BenchmarkCommand, Subject {
 
     float percentComplete;
     int unitsComplete;
@@ -35,6 +34,8 @@ public class WriteCommand implements BenchmarkCommand {
     int blockSize;
     byte[] blockArr;
     DiskRun.BlockSequence blockSequence;
+    private final ArrayList<Observer> observers = new ArrayList<>();
+
 
     public WriteCommand(UIHandler uiHandler, int numOfBlocks, int numOfMarks, int blockSizeKb, DiskRun.BlockSequence blockSequence) {
         this.uiHandler = uiHandler;
@@ -151,6 +152,25 @@ public class WriteCommand implements BenchmarkCommand {
         em.getTransaction().commit();
 
         uiHandler.addRun(run);
+        notifyObservers(wMark);
         return true;
+    }
+
+
+    @Override
+    public void addObserver(Observer observer) {
+        observers.add(observer);
+    }
+
+    @Override
+    public void removeObserver(Observer observer) {
+        observers.remove(observer);
+    }
+
+    @Override
+    public void notifyObservers(DiskMark dm) {
+        for(Observer observer: observers){
+            observer.update(dm);
+        }
     }
 }

@@ -4,8 +4,11 @@ import edu.touro.mco152.bm.commands.ReadCommand;
 import edu.touro.mco152.bm.commands.SimpleExecutor;
 import edu.touro.mco152.bm.commands.WriteCommand;
 
+import edu.touro.mco152.bm.externalsys.SlackObserver;
+import edu.touro.mco152.bm.persist.PersistObserver;
 import edu.touro.mco152.bm.ui.UIHandler;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -30,7 +33,7 @@ import static edu.touro.mco152.bm.App.*;
  * Swing using an instance of the DiskMark class.
  */
 
-public class DiskWorker {
+public class DiskWorker implements Subject {
 
     // Record any success or failure status returned from SwingWorker (might be us or super)
     Boolean lastStatus = null;  // so far unknown
@@ -39,6 +42,8 @@ public class DiskWorker {
     UIHandler uiHandler;
 
     SimpleExecutor executor = new SimpleExecutor();
+
+    ArrayList<Observer> observers = new ArrayList<>();
 
     public DiskWorker(UIHandler uiHandler) {
         this.uiHandler = uiHandler;
@@ -72,7 +77,10 @@ public class DiskWorker {
           The GUI allows a Write, Read, or both types of BMs to be started. They are done serially.
          */
         if (App.writeTest) {
-            boolean result = executor.runCommand(new WriteCommand(uiHandler, numOfBlocks, numOfMarks, blockSizeKb, blockSequence));
+            WriteCommand wc = new WriteCommand(uiHandler, numOfBlocks, numOfMarks, blockSizeKb, blockSequence);
+            wc.addObserver(new PersistObserver());
+            wc.addObserver(new SlackObserver());
+            boolean result = executor.runCommand(wc);
             if (!result) {return false;}
         }
 
@@ -94,7 +102,10 @@ public class DiskWorker {
 
         // Same as above, just for Read operations instead of Writes.
         if (App.readTest) {
-            boolean result = executor.runCommand(new ReadCommand(uiHandler, numOfBlocks, numOfMarks, blockSizeKb, blockSequence));
+            ReadCommand rc = new ReadCommand(uiHandler, numOfBlocks, numOfMarks, blockSizeKb, blockSequence);
+            rc.addObserver(new PersistObserver());
+            rc.addObserver(new SlackObserver());
+            boolean result = executor.runCommand(rc);
             if (!result) {return false;}
         }
         App.nextMarkNumber += App.numOfMarks;
@@ -138,5 +149,22 @@ public class DiskWorker {
 
     public void cancel() {
         uiHandler.cancel();
+    }
+
+    @Override
+    public void addObserver(Observer observer) {
+        observers.add(observer);
+    }
+
+    @Override
+    public void removeObserver(Observer observer) {
+        observers.remove(observer);
+    }
+
+    @Override
+    public void notifyObservers(DiskMark dm) {
+        for (Observer observer: observers){
+            observer.update(dm);
+        }
     }
 }

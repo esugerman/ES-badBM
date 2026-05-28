@@ -5,6 +5,7 @@ import edu.touro.mco152.bm.ui.*;
 
 import javax.swing.*;
 import javax.swing.UIManager.LookAndFeelInfo;
+import java.awt.*;
 import java.io.*;
 import java.nio.file.Files;
 import java.util.Properties;
@@ -68,8 +69,8 @@ public class App {
              */
             try {
                 UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
-            } catch (ClassNotFoundException | InstantiationException | IllegalAccessException | javax.swing.UnsupportedLookAndFeelException ex) {
-                java.util.logging.Logger.getLogger(MainFrame.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
+            } catch (ClassNotFoundException | InstantiationException | IllegalAccessException | UnsupportedLookAndFeelException ex) {
+                Logger.getLogger(MainFrame.class.getName()).log(Level.SEVERE, null, ex);
             }
             //</editor-fold>
         }
@@ -84,7 +85,7 @@ public class App {
                 default:
                 case "swing":
                     uiHandler = new SwingUIHandler();
-                    java.awt.EventQueue.invokeLater(uiHandler::init);
+                    EventQueue.invokeLater(uiHandler::init);
                     break;
             }
         } else { throw new IllegalArgumentException("Please specify 'console' or 'swing' as an argument to select the UI mode."); }
